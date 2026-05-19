@@ -1,0 +1,2300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlackJack Peer Playtest</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap');
+
+    :root {
+      color-scheme: dark;
+      --felt: #1a4830;
+      --felt-dark: #0d2a1c;
+      --panel: #0f1e14;
+      --panel-2: #162b1c;
+      --line: #2c5c3a;
+      --gold: #c9a227;
+      --gold-light: #f0d060;
+      --gold-dim: rgba(201, 162, 39, 0.28);
+      --gold-border: rgba(201, 162, 39, 0.52);
+      --red: #c0392b;
+      --cream: #faf4e4;
+      --text: #f0dfa8;
+      --text-bright: #fff8e0;
+      --muted: #7a9a80;
+      --ink: #0a100c;
+      --radius: 3px;
+      font-family: 'Crimson Text', Georgia, 'Times New Roman', serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--felt-dark);
+      background-image:
+        repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.07) 3px, rgba(0,0,0,0.07) 6px),
+        repeating-linear-gradient(-45deg, transparent, transparent 3px, rgba(0,0,0,0.05) 3px, rgba(0,0,0,0.05) 6px);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius);
+      background: rgba(10, 22, 14, 0.9);
+      color: var(--text);
+      min-height: 36px;
+      padding: 0 14px;
+      cursor: pointer;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      font-size: 12px;
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    button:hover {
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+      background: rgba(201, 162, 39, 0.1);
+    }
+    button:disabled { opacity: 0.38; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(180deg, #b8901e 0%, #7a6010 100%);
+      border-color: var(--gold-light);
+      color: #1a0c00;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,240,160,0.35);
+    }
+    button.primary:hover {
+      background: linear-gradient(180deg, #d4a828 0%, #9a7818 100%);
+      color: #100800;
+    }
+    button.danger { background: rgba(192, 57, 43, 0.15); border-color: rgba(192, 57, 43, 0.6); }
+    button.gold {
+      background: rgba(201, 162, 39, 0.1);
+      border-color: var(--gold-border);
+      color: var(--gold-light);
+    }
+
+    input {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(8, 18, 10, 0.9);
+      color: var(--text);
+      min-height: 36px;
+      padding: 0 10px;
+      width: 100%;
+      font-family: 'Crimson Text', Georgia, serif;
+    }
+
+    input::placeholder { color: var(--muted); font-style: italic; }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1.1fr 1.3fr;
+      gap: 14px;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      background: linear-gradient(160deg, rgba(20, 55, 32, 0.97), rgba(10, 28, 16, 0.97));
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: inset 0 0 50px rgba(0,0,0,0.3), 0 4px 24px rgba(0,0,0,0.45);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .title::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(ellipse at 50% 0%, rgba(201, 162, 39, 0.08), transparent 70%);
+      pointer-events: none;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 3vw, 38px);
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.1em;
+      color: var(--gold-light);
+      text-shadow: 0 0 24px rgba(240, 208, 96, 0.45), 0 2px 4px rgba(0,0,0,0.6);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 0;
+      max-width: 80ch;
+      font-style: italic;
+      font-size: 15px;
+    }
+
+    .net-panel, .status-row, .pool-panel, .log-panel, .board, .seat-card {
+      background: rgba(12, 24, 16, 0.96);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius);
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.2), 0 4px 18px rgba(0,0,0,0.35);
+    }
+
+    .net-panel {
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .net-actions {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, auto));
+      gap: 8px;
+      align-items: center;
+    }
+
+    .connect-line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .name-line {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      white-space: nowrap;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .pill.good { color: #6fc87a; border-color: rgba(111, 200, 122, 0.55); }
+    .pill.hot { color: var(--gold-light); border-color: var(--gold-border); }
+    .pill.stand-status {
+      color: #a8c8f8;
+      border-color: rgba(168, 200, 248, 0.6);
+      background: rgba(168, 200, 248, 0.1);
+      font-weight: 700;
+    }
+
+    .status-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      padding: 12px 14px;
+      background: rgba(14, 28, 18, 0.95);
+      min-width: 0;
+      border-bottom: 2px solid var(--gold-dim);
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 5px;
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .value {
+      font-size: 21px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+      color: var(--text-bright);
+      font-family: 'Crimson Text', Georgia, serif;
+    }
+
+    .table {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .board {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .board.active {
+      border-color: var(--gold);
+      box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.18), 0 0 22px rgba(201, 162, 39, 0.12);
+    }
+
+    .board.stood {
+      border-color: rgba(168, 200, 248, 0.45);
+    }
+
+    .board-head {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .player-name {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: 'Cinzel', Georgia, serif;
+      line-height: 1.1;
+      color: var(--gold-light);
+      letter-spacing: 0.05em;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    .scoreline {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .total-pill {
+      min-height: 42px;
+      padding: 0 14px;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-bright);
+      background: rgba(201, 162, 39, 0.1);
+      border-color: var(--gold-border);
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .total-pill.bust {
+      color: #ffccc8;
+      background: rgba(192, 57, 43, 0.2);
+      border-color: rgba(192, 57, 43, 0.75);
+    }
+
+    .pool-formula {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      font-style: italic;
+    }
+
+    .hp-pill {
+      color: #c0f0c0;
+      background: rgba(80, 160, 80, 0.12);
+      border-color: rgba(80, 160, 80, 0.55);
+      font-weight: 600;
+    }
+
+    .hp-pill.low {
+      color: #ffccc8;
+      background: rgba(192, 57, 43, 0.16);
+      border-color: rgba(192, 57, 43, 0.65);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .zone {
+      display: grid;
+      gap: 8px;
+    }
+
+    .zone-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-family: 'Cinzel', Georgia, serif;
+      border-bottom: 1px solid var(--gold-dim);
+      padding-bottom: 5px;
+    }
+
+    .cards {
+      min-height: 112px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+      gap: 8px;
+      align-items: start;
+    }
+
+    .card {
+      width: 100%;
+      aspect-ratio: 5 / 7;
+      min-height: 0;
+      border-radius: 5px;
+      border: 1px solid rgba(0,0,0,0.15);
+      padding: 7px;
+      display: grid;
+      align-content: space-between;
+      background: var(--cream);
+      color: #180808;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.85), 2px 2px 0 rgba(0,0,0,0.1);
+      overflow: hidden;
+      position: relative;
+      transform: translateY(0);
+      transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    button.card:hover:not(:disabled) {
+      border-color: var(--gold);
+      box-shadow: 0 8px 22px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.85), 0 0 14px rgba(201,162,39,0.3);
+      transform: translateY(-3px);
+    }
+
+    .card.hidden {
+      background: repeating-linear-gradient(45deg, #1a4030 0 8px, #142e24 8px 16px);
+      color: var(--gold);
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+
+    .card.action-card {
+      aspect-ratio: 1 / 1;
+      background: #eeeaf8;
+      overflow: visible;
+      place-content: stretch;
+      gap: 6px;
+    }
+
+    .card.draft-card {
+      background: #f8f0e8;
+    }
+
+    .card.selected-card {
+      background: #fff8d0;
+      border-color: rgba(201, 162, 39, 0.85);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35), 0 0 10px rgba(201,162,39,0.3);
+    }
+
+    .card.pending-card {
+      background: #fff0ee;
+      border-color: rgba(192, 57, 43, 0.35);
+    }
+
+    .card.pool-card {
+      background: #faf4e4;
+    }
+
+    .card.pool-card.discarded-card {
+      opacity: 0.42;
+      filter: grayscale(0.9);
+      background: #d8d0bd;
+      border-color: rgba(24, 8, 8, 0.3);
+      box-shadow: inset 0 0 0 2px rgba(24, 8, 8, 0.12), 0 2px 8px rgba(0,0,0,0.28);
+    }
+
+    .card.pool-card.discarded-card::after {
+      content: "DISCARDED";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%) rotate(-16deg);
+      border: 1px solid rgba(120, 28, 22, 0.78);
+      color: #781c16;
+      background: rgba(255, 244, 224, 0.72);
+      border-radius: 3px;
+      padding: 3px 2px;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0;
+      text-align: center;
+    }
+
+    .action-icon {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      justify-self: start;
+      border-radius: 50%;
+      border: 1px solid rgba(24, 8, 8, 0.24);
+      background: rgba(201, 162, 39, 0.18);
+      color: #180808;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 10px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .action-name {
+      align-self: center;
+      color: #180808;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.02;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .action-card .pill {
+      justify-self: start;
+      min-height: 20px;
+      padding: 0 7px;
+      color: rgba(24, 8, 8, 0.7);
+      border-color: rgba(24, 8, 8, 0.2);
+      font-size: 9px;
+    }
+
+    .rank {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: 'Cinzel', Georgia, serif;
+      line-height: 1;
+      overflow-wrap: anywhere;
+      color: #180808;
+    }
+
+    .meta {
+      font-size: 11px;
+      color: rgba(24, 8, 8, 0.62);
+      line-height: 1.2;
+    }
+
+    .action-card .meta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: fit-content;
+      min-height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: rgba(24, 8, 8, 0.1);
+      color: rgba(24, 8, 8, 0.8);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .tooltip {
+      position: absolute;
+      z-index: 80;
+      left: 50%;
+      right: auto;
+      bottom: calc(100% + 8px);
+      width: min(320px, calc(100vw - 32px));
+      background: #0c1e10;
+      color: var(--text);
+      border: 1px solid var(--gold-border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+      opacity: 0;
+      pointer-events: none;
+      text-align: left;
+      text-transform: none;
+      letter-spacing: 0;
+      transform: translate(-50%, 4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      font-family: 'Crimson Text', Georgia, serif;
+    }
+
+    .card:hover .tooltip,
+    .card:focus-visible .tooltip {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .hidden .rank { color: var(--gold); font-size: 26px; text-align: center; }
+    .hidden .meta { color: rgba(201, 162, 39, 0.65); }
+
+    .middle {
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .seat-card, .pool-panel, .log-panel {
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .seat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .pool-cards {
+      min-height: 210px;
+      grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    }
+
+    .pool-cards .card {
+      padding: 6px;
+    }
+
+    .pool-cards .rank {
+      font-size: 17px;
+    }
+
+    .pool-view {
+      grid-column: 1 / -1;
+      display: grid;
+      gap: 8px;
+    }
+
+    .pool-view + .pool-view {
+      margin-top: 8px;
+    }
+
+    .pool-view-cards {
+      min-height: 78px;
+    }
+
+    .log {
+      height: 240px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+    }
+
+    .log-entry {
+      border-left: 3px solid var(--gold-dim);
+      padding: 6px 8px;
+      background: rgba(18, 36, 22, 0.75);
+      border-radius: 0 4px 4px 0;
+      color: #c8d8b0;
+      line-height: 1.4;
+      font-size: 14px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .draft-panel {
+      border: 1px solid var(--gold-border);
+      background: rgba(201, 162, 39, 0.05);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .draft-cards {
+      grid-template-columns: repeat(auto-fill, minmax(92px, 112px));
+    }
+
+    .action-cards {
+      grid-template-columns: repeat(auto-fill, minmax(92px, 112px));
+    }
+
+    .round-confirm {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 12, 6, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+    }
+
+    .round-confirm.visible {
+      display: flex;
+      animation: fadeIn 180ms ease both;
+    }
+
+    .rules-panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 12, 6, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 55;
+    }
+
+    .rules-panel.visible {
+      display: flex;
+      animation: fadeIn 180ms ease both;
+    }
+
+    .deck-button {
+      cursor: pointer;
+      background: transparent;
+      border-color: var(--gold-dim);
+      font-size: 10px;
+    }
+
+    .confirm-box,
+    .rules-box {
+      max-width: 420px;
+      width: 100%;
+      border: 1px solid var(--gold-border);
+      background: #0c1e10;
+      border-radius: var(--radius);
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.65), inset 0 0 40px rgba(0,0,0,0.2);
+      animation: liftIn 220ms ease both;
+    }
+
+    .rules-box {
+      max-width: 720px;
+      max-height: min(760px, calc(100vh - 36px));
+      overflow: auto;
+    }
+
+    .rules-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .rules-grid h3 {
+      margin: 4px 0 0;
+      font-size: 15px;
+      font-family: 'Cinzel', Georgia, serif;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+    }
+
+    .rules-grid p {
+      margin: 0;
+      color: #c8d8b4;
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .card-library {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .library-card {
+      min-height: 0;
+      aspect-ratio: auto;
+      align-content: start;
+      gap: 7px;
+      padding: 9px;
+      overflow: visible;
+    }
+
+    .library-card-head {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .library-card-title {
+      color: #180808;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .library-card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .library-card-tags .pill {
+      min-height: 22px;
+      padding: 0 8px;
+      color: rgba(24, 8, 8, 0.75);
+      border-color: rgba(24, 8, 8, 0.24);
+      font-size: 9px;
+      background: rgba(24, 8, 8, 0.06);
+    }
+
+    .library-card-effect {
+      margin: 0;
+      color: rgba(24, 8, 8, 0.78);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .confirm-title {
+      font-size: 26px;
+      line-height: 1.05;
+      font-weight: 700;
+      font-family: 'Cinzel', Georgia, serif;
+      color: var(--gold-light);
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 18px rgba(240, 208, 96, 0.35);
+    }
+
+    .showdown-summary {
+      border: 1px solid rgba(201, 162, 39, 0.3);
+      background: rgba(8, 18, 10, 0.4);
+      border-radius: 4px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .showdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text-bright);
+      font-weight: 600;
+    }
+
+    .showdown-row span:last-child {
+      color: var(--gold-light);
+      font-size: 20px;
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .damage-line {
+      border-top: 1px solid rgba(201, 162, 39, 0.22);
+      padding-top: 8px;
+      color: #ffd080;
+      line-height: 1.45;
+      font-weight: 600;
+      font-style: italic;
+    }
+
+    .round-flash {
+      animation: pulseGold 700ms ease both;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes liftIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes pulseGold {
+      0% { box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.2), 0 4px 18px rgba(0,0,0,0.35); }
+      50% { box-shadow: inset 0 0 0 3px rgba(201, 162, 39, 0.5), 0 0 28px rgba(201, 162, 39, 0.22); }
+      100% { box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.2), 0 4px 18px rgba(0,0,0,0.35); }
+    }
+
+    @media (max-width: 1120px) {
+      header, .table {
+        grid-template-columns: 1fr;
+      }
+
+      .middle {
+        grid-row: 1;
+      }
+
+      .status-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .card-library {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app { padding: 10px; }
+      .net-actions, .status-row, .actions {
+        grid-template-columns: 1fr 1fr;
+      }
+      .card-library {
+        grid-template-columns: 1fr;
+      }
+      .connect-line {
+        grid-template-columns: 1fr;
+      }
+      .scoreline {
+        justify-content: flex-start;
+      }
+      .board-head {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <section class="title">
+        <h1>BlackJack Peer Playtest</h1>
+        <p class="subtitle">Two-browser draft tool for fast rules testing: shared center pool, HP, playing fields, action fields, turns, hit, stand, pending cards, and showdown damage.</p>
+      </section>
+
+      <section class="net-panel">
+        <div class="name-line">
+          <input id="playerName" autocomplete="name" maxlength="24" placeholder="Enter player name before hosting or joining">
+        </div>
+        <div class="net-actions">
+          <button id="hostBtn" class="primary">Host</button>
+          <button id="copyBtn">Copy ID</button>
+          <span id="myId" class="pill">No peer ID</span>
+          <span id="netState" class="pill">Not connected</span>
+          <span id="seatBadge" class="pill hot">No seat</span>
+        </div>
+        <div class="connect-line">
+          <input id="remoteId" autocomplete="off" spellcheck="false" placeholder="Paste host peer ID to join">
+          <button id="joinBtn" class="gold">Join as P2</button>
+        </div>
+      </section>
+    </header>
+
+    <section class="status-row">
+      <div class="stat"><div class="label">Game</div><div id="gameStat" class="value">1 / 3</div></div>
+      <div class="stat"><div class="label">Round</div><div id="roundStat" class="value">1</div></div>
+      <div class="stat"><div class="label">Turn</div><div id="turnStat" class="value">P1</div></div>
+      <div class="stat"><div class="label">First This Round</div><div id="firstStat" class="value">P1</div></div>
+      <div class="stat"><div class="label">Center Pool</div><div id="poolStat" class="value">14</div></div>
+      <div class="stat"><div class="label">Wins</div><div id="winsStat" class="value">0 - 0</div></div>
+    </section>
+
+    <main class="table">
+      <section id="p1Board" class="board"></section>
+
+      <aside class="middle">
+        <section class="seat-card">
+          <div class="zone-title"><span>Match Controls</span><span id="phaseLabel">Playing</span></div>
+          <div class="seat-grid" style="margin-top: 8px;">
+            <button id="newMatchBtn" class="primary">New Match</button>
+            <button id="newGameBtn">Next Game</button>
+            <button id="newRoundBtn">New Round</button>
+            <button id="showdownBtn" class="gold">Confirm Round</button>
+            <button id="rulesBtn">Rules</button>
+          </div>
+        </section>
+
+        <section class="pool-panel">
+          <div class="zone-title"><span>Shared Center Pool</span><span id="poolCount">14 cards</span></div>
+          <div id="poolFormula" class="pool-formula"></div>
+          <div id="poolCards" class="cards pool-cards" style="margin-top: 8px;"></div>
+        </section>
+
+        <section class="log-panel">
+          <div class="zone-title"><span>Event Log</span><button id="clearLogBtn">Clear</button></div>
+          <div id="log" class="log" style="margin-top: 8px;"></div>
+        </section>
+      </aside>
+
+      <section id="p2Board" class="board"></section>
+    </main>
+  </div>
+
+  <div id="roundConfirm" class="round-confirm">
+    <div class="confirm-box">
+      <div class="confirm-title">Round End</div>
+      <div class="muted">Both players have stood. Pending cards are resolved and hands are revealed. Confirm to apply the HP change and start the next round.</div>
+      <div id="roundSummary" class="showdown-summary"></div>
+      <button id="confirmRoundBtn" class="primary">Resolve Showdown</button>
+    </div>
+  </div>
+
+  <div id="rulesPanel" class="rules-panel">
+    <div class="rules-box">
+      <div class="confirm-title">Rules</div>
+      <div class="rules-grid">
+        <h3>Goal</h3>
+        <p>Win a best-of-3 match by reducing the opponent to 0 HP. Games use 10, 15, then 20 starting HP.</p>
+        <h3>Action Draft</h3>
+        <p>At match start, each player privately selects 4 action cards from their draft offer. Selected cards can be unselected before locking. Opponent draft choices stay hidden.</p>
+        <h3>Round Start</h3>
+        <p>Each player receives 2 playing cards from the shared center pool. The first is face-up; the second stays hidden from the opponent.</p>
+        <h3>Turns</h3>
+        <p>On your turn, you may play action cards, then Hit to draw 1 hidden playing card and pass turn, or Stand to lock yourself out for the round.</p>
+        <h3>Action Card Hand</h3>
+        <p>Your playable action cards are in your Action Card Hand. Pending cards placed in front of a player are the Action Card Field.</p>
+        <h3>Round End</h3>
+        <p>When both players Stand, confirm the round end. Pending cards resolve first, then cards reveal, totals compare, and damage is applied.</p>
+        <h3>Bust And Damage</h3>
+        <p>Total over your current target busts. Some action cards can change a player's target from 21 for the round. If both players bust, the round is a tie and no damage is dealt.</p>
+      </div>
+      <button id="closeRulesBtn" class="primary">Close</button>
+    </div>
+  </div>
+
+  <div id="deckPanel" class="rules-panel">
+    <div class="rules-box">
+      <div class="confirm-title">Action Card Library</div>
+      <div class="muted">All action cards currently available in the playtest. Rarity uses the current tier bands: T1 Basic, T2 Mid, T3 Powerful.</div>
+      <div id="deckLibrary" class="card-library"></div>
+      <button id="closeDeckBtn" class="primary">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const RANKS = [
+      ["1", 1], ["2", 2], ["3", 3], ["4", 4], ["5", 5], ["6", 6], ["7", 7],
+      ["8", 8], ["9", 9], ["10", 10], ["J", 10], ["Q", 10], ["K", 10], ["Ace", 11]
+    ];
+const HP_BY_GAME = [10, 15, 20];
+    const DEFAULT_SCORE_LIMIT = 21;
+    const ACTION_CARDS = {
+      "Force Draw": { tier: "T1", resolution: "Immediate", target: "Opponent", effect: "Opponent immediately draws 1 card from the center pool." },
+      "Heavy Draw": { tier: "T1", resolution: "Immediate", target: "Opponent", effect: "Opponent immediately draws 2 cards from the center pool." },
+      "Defend": { tier: "T1", resolution: "Immediate", target: "Self", effect: "Cancel 1 pending action card on your action field." },
+      "Return": { tier: "T1", resolution: "Immediate", target: "Self", effect: "Put your last drawn playing card back into the center pool." },
+      "Gamble": { tier: "T1", resolution: "Immediate", target: "Self", effect: "Draw 2 cards, then auto-return the lowest drawn card for this playtest." },
+      "Replenish": { tier: "T1", resolution: "Immediate", target: "Self", effect: "Draw 2 action cards from your action deck." },
+      "Peek": { tier: "T1", resolution: "Immediate", target: "Pool", effect: "Privately inspect the top 3 center pool cards." },
+      "See Next Card": { tier: "T1", resolution: "Immediate", target: "Pool", effect: "Privately inspect the next playing card that can be drawn from the center pool." },
+      "Random Discard": { tier: "T1", resolution: "Immediate", target: "Pool", effect: "Randomly discard 1 playing card from the center pool. The discarded card stays visible but disabled until reset." },
+      "Go to 20": { tier: "T2", resolution: "Immediate", target: "Self", effect: "Change your target and bust limit from 21 to 20 for this round." },
+      "Go to 22": { tier: "T2", resolution: "Immediate", target: "Self", effect: "Change your target and bust limit from 21 to 22 for this round." },
+      "Go to 24": { tier: "T2", resolution: "Immediate", target: "Self", effect: "Change your target and bust limit from 21 to 24 for this round." },
+      "Lure": { tier: "T2", resolution: "Pending", target: "Opponent", effect: "Opponent draws the highest-value card in the center pool." },
+      "Discard": { tier: "T2", resolution: "Pending", target: "Pool", effect: "Remove the highest-value center pool card until the pool resets." },
+      "Scout": { tier: "T2", resolution: "Immediate", target: "Pool", effect: "Privately inspect the pool and opponent hidden cards." },
+      "Expose": { tier: "T2", resolution: "Immediate", target: "Opponent", effect: "Flip opponent's hidden playing cards face-up this round." },
+      "Perfect Draw": { tier: "T2", resolution: "Immediate", target: "Self", effect: "Draw the card that gets your total closest to your current target without busting." },
+      "Absorb": { tier: "T2", resolution: "Immediate", target: "Self", effect: "Cancel 1 pending card, then draw 1 playing card." },
+"Overload": { tier: "T2", resolution: "Pending", target: "Opponent", effect: "Add a temporary +2 pressure card to opponent's total this round." },
+      "Steal": { tier: "T3", resolution: "Immediate", target: "Opponent", effect: "Take 1 random playing card from opponent's field." },
+      "Silence": { tier: "T3", resolution: "Pending", target: "Opponent", effect: "Opponent cannot draw from the center pool until Showdown." },
+      "Swap": { tier: "T3", resolution: "Immediate", target: "Both", effect: "Swap your newest playing card with a random opponent card." },
+      "Clone": { tier: "T3", resolution: "Immediate", target: "Self", effect: "Duplicate your newest playing card for this round only." },
+      "Recall": { tier: "T3", resolution: "Immediate", target: "Self", effect: "Return your most recently used action card to hand." },
+      "Nullify": { tier: "T3", resolution: "Immediate", target: "Self", effect: "Cancel all pending cards on your action field." },
+      "Void": { tier: "T3", resolution: "Immediate", target: "Both", effect: "Cancel this round, discard pending cards, and begin a new round." }
+    };
+    const ACTION_TEMPLATE = Object.keys(ACTION_CARDS);
+
+    let state = createMatch();
+    let peer = null;
+    let conn = null;
+    let networkRole = "idle";
+    let localSeat = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function uid(prefix) {
+      return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+    }
+
+    function shuffle(items) {
+      const copy = items.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function createPool() {
+      return shuffle(RANKS.map(([rank, value], index) => ({
+        id: uid(`pc${index}`),
+        rank,
+        value,
+        revealed: true,
+        source: index < 6 ? "P1 pick" : "P2 pick"
+      })));
+    }
+
+function createActionDeck() {
+      return shuffle(ACTION_TEMPLATE.map((name, index) => ({
+        id: uid(`ac${index}`),
+        name,
+        ...ACTION_CARDS[name]
+      })));
+    }
+
+    function drawActionCards(player, count) {
+      const drawn = [];
+      for (let i = 0; i < count; i++) {
+        if (player.actionDeck.length === 0) break;
+        drawn.push(player.actionDeck.shift());
+      }
+      player.actionHand.push(...drawn);
+      return drawn;
+    }
+
+    function createDraftOffer() {
+      return shuffle(ACTION_TEMPLATE).slice(0, 8).map((name, index) => ({
+        id: uid(`draft${index}`),
+        name,
+        ...ACTION_CARDS[name]
+      }));
+    }
+
+    function createPlayer(name, hp) {
+      const player = {
+        name,
+        hp,
+        scoreLimit: DEFAULT_SCORE_LIMIT,
+        stood: false,
+        playingHand: [],
+        actionHand: [],
+        actionDeck: createActionDeck(),
+        draftOffer: createDraftOffer(),
+        draftPicks: [],
+        draftReady: false,
+        pending: [],
+        usedActions: [],
+        privateLog: []
+      };
+      return player;
+    }
+
+    function carryPlayer(previousPlayer, hp) {
+      return {
+        name: previousPlayer.name,
+        hp,
+        scoreLimit: DEFAULT_SCORE_LIMIT,
+        stood: false,
+        playingHand: [],
+        actionHand: previousPlayer.actionHand.slice(),
+        actionDeck: previousPlayer.actionDeck.slice(),
+        draftOffer: [],
+        draftPicks: [],
+        draftReady: true,
+        pending: [],
+        usedActions: previousPlayer.usedActions.slice(),
+        privateLog: (previousPlayer.privateLog || []).slice(-20)
+      };
+    }
+
+    function createMatch(names = {}) {
+      const hp = HP_BY_GAME[0];
+      const playingCards = createPool();
+      const next = {
+        gameIndex: 0,
+        round: 1,
+        hpCap: hp,
+        wins: { p1: 0, p2: 0 },
+        firstPlayer: Math.random() < 0.5 ? "p1" : "p2",
+        activePlayer: "p1",
+        phase: "Action Draft",
+        playingCards,
+        centerPool: playingCards.slice(),
+        roundDiscard: [],
+        showdownPreview: null,
+        players: {
+          p1: createPlayer(names.p1 || "Player 1", hp),
+          p2: createPlayer(names.p2 || "Player 2", hp)
+        },
+        log: []
+      };
+      next.activePlayer = next.firstPlayer;
+      addLog(next, `New match. Draft 4 starting action cards. ${label(next.firstPlayer)} will go first.`);
+      return next;
+    }
+
+    function createNextGame(previous) {
+      const nextIndex = Math.min(previous.gameIndex + 1, 2);
+      const hp = HP_BY_GAME[nextIndex];
+      const playingCards = createPool();
+      const next = {
+        gameIndex: nextIndex,
+        round: 1,
+        hpCap: hp,
+        wins: { ...previous.wins },
+        firstPlayer: previous.firstPlayer === "p1" ? "p2" : "p1",
+        activePlayer: "p1",
+        phase: "Playing",
+        playingCards,
+        centerPool: playingCards.slice(),
+        roundDiscard: [],
+        showdownPreview: null,
+        players: {
+          p1: carryPlayer(previous.players.p1, hp),
+          p2: carryPlayer(previous.players.p2, hp)
+        },
+        log: previous.log.slice(-12)
+      };
+      next.activePlayer = next.firstPlayer;
+      dealOpeningCards(next);
+      addLog(next, `Game ${nextIndex + 1} starts at ${hp} HP. ${label(next.firstPlayer)} goes first.`);
+      return next;
+    }
+
+    function addLog(target, message) {
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      target.log.unshift(`${time} - ${message}`);
+      target.log = target.log.slice(0, 80);
+    }
+
+    function addPrivateLog(seat, message) {
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const player = state.players[seat];
+      player.privateLog = player.privateLog || [];
+      player.privateLog.unshift(`${time} - ${message}`);
+      player.privateLog = player.privateLog.slice(0, 30);
+    }
+
+    function label(seat) {
+      return seat === "p1" ? "P1" : "P2";
+    }
+
+    function opponent(seat) {
+      return seat === "p1" ? "p2" : "p1";
+    }
+
+    function canControl(seat, actorSeat = localSeat) {
+      return actorSeat === seat;
+    }
+
+    function canAct(seat, actorSeat = localSeat) {
+      return canControl(seat, actorSeat) && state.phase === "Playing" && state.activePlayer === seat && !state.players[seat].stood;
+    }
+
+    function canDraft(seat, actorSeat = localSeat) {
+      return canControl(seat, actorSeat) && state.phase === "Action Draft" && !state.players[seat].draftReady;
+    }
+
+    function drawPlayingCard(targetState, seat, revealed) {
+      if (targetState.centerPool.length === 0) return null;
+      if (targetState.players[seat].silenced) return null;
+      const card = targetState.centerPool.shift();
+      targetState.players[seat].playingHand.push({ ...card, revealed });
+      return card;
+    }
+
+    function drawSpecificPoolCard(targetState, seat, cardIndex, revealed) {
+      if (targetState.players[seat].silenced || cardIndex < 0 || cardIndex >= targetState.centerPool.length) return null;
+      const card = targetState.centerPool.splice(cardIndex, 1)[0];
+      targetState.players[seat].playingHand.push({ ...card, revealed });
+      return card;
+    }
+
+    function highestPoolIndex() {
+      let bestIndex = -1;
+      let bestValue = -Infinity;
+      state.centerPool.forEach((card, index) => {
+        if (card.value > bestValue) {
+          bestValue = card.value;
+          bestIndex = index;
+        }
+      });
+      return bestIndex;
+    }
+
+    function bestPoolIndexForLimit(seat) {
+      const currentTotal = privateTotalFor(seat, state);
+      const limit = scoreLimitFor(seat);
+      let bestSafeIndex = -1;
+      let bestSafeTotal = -Infinity;
+      let lowestIndex = -1;
+      let lowestValue = Infinity;
+      state.centerPool.forEach((card, index) => {
+        const projected = currentTotal + card.value;
+        if (projected <= limit && projected > bestSafeTotal) {
+          bestSafeTotal = projected;
+          bestSafeIndex = index;
+        }
+        if (card.value < lowestValue) {
+          lowestValue = card.value;
+          lowestIndex = index;
+        }
+      });
+      return bestSafeIndex >= 0 ? bestSafeIndex : lowestIndex;
+    }
+
+    function describeCards(cards) {
+      return cards.map((card) => `${card.rank || card.name}${card.value ? `(${card.value})` : ""}`).join(", ") || "none";
+    }
+
+    function dealOpeningCards(targetState) {
+      for (const seat of ["p1", "p2"]) {
+        targetState.players[seat].playingHand = [];
+        targetState.players[seat].stood = false;
+        targetState.players[seat].silenced = false;
+        targetState.players[seat].scoreLimit = DEFAULT_SCORE_LIMIT;
+      }
+      drawPlayingCard(targetState, "p1", true);
+      drawPlayingCard(targetState, "p1", false);
+      drawPlayingCard(targetState, "p2", true);
+      drawPlayingCard(targetState, "p2", false);
+    }
+
+    function totalFor(seat) {
+      return state.players[seat].playingHand.reduce((sum, card) => sum + card.value, 0);
+    }
+
+    function privateTotalFor(seat, targetState = state) {
+      return targetState.players[seat].playingHand.reduce((sum, card) => sum + card.value, 0);
+    }
+
+    function scoreLimitFor(seat, targetState = state) {
+      return targetState.players[seat].scoreLimit || DEFAULT_SCORE_LIMIT;
+    }
+
+    function nextTurnAfter(seat, targetState) {
+      const other = opponent(seat);
+      if (!targetState.players[other].stood) {
+        targetState.activePlayer = other;
+      } else if (!targetState.players[seat].stood) {
+        targetState.activePlayer = seat;
+      }
+    }
+
+    function requestAction(action, payload = {}) {
+      if (networkRole === "guest") {
+        if (conn && conn.open) conn.send({ type: "action", action, payload, seat: localSeat });
+        return;
+      }
+      if (!localSeat) {
+        setNet("Host or join first");
+        return;
+      }
+      applyAction(action, payload, localSeat);
+      broadcastState();
+    }
+
+    function applyAction(action, payload = {}, senderSeat = localSeat) {
+      if (networkRole === "host" && senderSeat === "p2" && payload.seat && payload.seat !== "p2") return;
+      switch (action) {
+        case "newMatch":
+          state = createMatch({
+            p1: state.players.p1.name,
+            p2: state.players.p2.name
+          });
+          break;
+        case "nextGame":
+          state = createNextGame(state);
+          break;
+        case "newRound":
+          if (state.phase === "Round End Confirm" && state.showdownPreview) applyShowdownPreview();
+          else startNewRound();
+          break;
+        case "hit":
+          hit(payload.seat, senderSeat);
+          break;
+        case "stand":
+          stand(payload.seat, senderSeat);
+          break;
+        case "playAction":
+          playAction(payload.seat, payload.cardId, senderSeat);
+          break;
+        case "draftAction":
+          draftAction(payload.seat, payload.cardId, senderSeat);
+          break;
+        case "undraftAction":
+          undraftAction(payload.seat, payload.cardId, senderSeat);
+          break;
+        case "finishDraft":
+          finishDraft(payload.seat, senderSeat);
+          break;
+        case "showdown":
+          confirmShowdown();
+          break;
+        case "clearLog":
+          state.log = [];
+          break;
+      }
+      render();
+    }
+
+    function hit(seat, actorSeat = localSeat) {
+      if (!seat || !canAct(seat, actorSeat)) return;
+      if (state.players[seat].silenced) {
+        addLog(state, `${label(seat)} cannot draw while silenced.`);
+        return;
+      }
+      const card = drawPlayingCard(state, seat, false);
+      if (!card) {
+        addLog(state, `${label(seat)} tried to hit, but the center pool is empty.`);
+        return;
+      }
+      addLog(state, `${label(seat)} hits and draws one hidden playing card.`);
+      nextTurnAfter(seat, state);
+    }
+
+    function stand(seat, actorSeat = localSeat) {
+      if (!seat || !canControl(seat, actorSeat) || state.phase !== "Playing" || state.players[seat].stood) return;
+      state.players[seat].stood = true;
+      addLog(state, `${label(seat)} stands.`);
+      if (state.players.p1.stood && state.players.p2.stood) {
+        prepareShowdown("Both players stood.");
+      } else {
+        nextTurnAfter(seat, state);
+      }
+    }
+
+    function draftAction(seat, cardId, actorSeat = localSeat) {
+      if (!seat || !canDraft(seat, actorSeat)) return;
+      const player = state.players[seat];
+      if (player.draftPicks.length >= 4) return;
+      const index = player.draftOffer.findIndex((card) => card.id === cardId);
+      if (index < 0) return;
+      const picked = player.draftOffer.splice(index, 1)[0];
+      player.draftPicks.push(picked);
+      addLog(state, `${label(seat)} selects a draft card.`);
+    }
+
+    function undraftAction(seat, cardId, actorSeat = localSeat) {
+      if (!seat || !canDraft(seat, actorSeat)) return;
+      const player = state.players[seat];
+      const index = player.draftPicks.findIndex((card) => card.id === cardId);
+      if (index < 0) return;
+      const returned = player.draftPicks.splice(index, 1)[0];
+      player.draftOffer.push(returned);
+      addLog(state, `${label(seat)} unselects a draft card.`);
+    }
+
+    function finishDraft(seat, actorSeat = localSeat) {
+      if (!seat || !canControl(seat, actorSeat) || state.phase !== "Action Draft") return;
+      const player = state.players[seat];
+      if (player.draftPicks.length < 4) {
+        addLog(state, `${label(seat)} must select 4 draft cards before locking.`);
+        return;
+      }
+      for (const picked of player.draftPicks) {
+        const deckIndex = player.actionDeck.findIndex((card) => card.name === picked.name);
+        const drafted = deckIndex >= 0 ? player.actionDeck.splice(deckIndex, 1)[0] : { ...picked, id: uid("drafted") };
+        player.actionHand.push(drafted);
+      }
+      player.draftPicks = [];
+      player.draftOffer = [];
+      lockDraft(seat);
+    }
+
+    function lockDraft(seat) {
+      if (state.phase !== "Action Draft") return;
+      const player = state.players[seat];
+      if (player.draftReady) return;
+      player.draftReady = true;
+      addLog(state, `${label(seat)} locks their action draft.`);
+      if (state.players.p1.draftReady && state.players.p2.draftReady) {
+        beginDraftedMatch();
+      }
+    }
+
+    function beginDraftedMatch() {
+      state.phase = "Playing";
+      state.activePlayer = state.firstPlayer;
+      dealOpeningCards(state);
+      addLog(state, `Draft complete. Round ${state.round} begins. ${label(state.firstPlayer)} goes first.`);
+    }
+
+    function playAction(seat, cardId, actorSeat = localSeat) {
+      if (!seat || !canControl(seat, actorSeat) || state.phase !== "Playing" || state.players[seat].stood) return;
+      const player = state.players[seat];
+      const cardIndex = player.actionHand.findIndex((card) => card.id === cardId);
+      if (cardIndex < 0) return;
+      const card = player.actionHand[cardIndex];
+      if (!canPlayActionCard(seat, card)) return;
+      player.actionHand.splice(cardIndex, 1);
+      consumeAction(seat, card);
+    }
+
+    function canPlayActionCard(seat, card) {
+      const player = state.players[seat];
+      const other = opponent(seat);
+      if (card.resolution === "Pending" && state.players[other].pending.length >= 10) {
+        addLog(state, `${label(seat)} cannot play ${card.name}. ${label(other)} already has 10 pending cards.`);
+        return false;
+      }
+      if ((card.name === "Defend" || card.name === "Absorb") && player.pending.length === 0) {
+        addLog(state, `${label(seat)} has no pending card to cancel.`);
+        return false;
+      }
+      if (card.name === "Nullify" && player.pending.length === 0) {
+        addLog(state, `${label(seat)} has no pending cards to nullify.`);
+        return false;
+      }
+      if ((card.name === "Return" || card.name === "Clone") && player.playingHand.length === 0) {
+        addLog(state, `${label(seat)} has no playing card for ${card.name}.`);
+        return false;
+      }
+      if ((card.name === "Force Draw" || card.name === "Heavy Draw" || card.name === "Perfect Draw" || card.name === "Gamble" || card.name === "Random Discard" || card.name === "See Next Card") && state.centerPool.length === 0) {
+        addLog(state, `${label(seat)} cannot use ${card.name}. Center pool is empty.`);
+        return false;
+      }
+      if (card.name === "Steal" && state.players[other].playingHand.length === 0) {
+        addLog(state, `${label(seat)} cannot Steal because ${label(other)} has no playing cards.`);
+        return false;
+      }
+      if (card.name === "Swap" && (player.playingHand.length === 0 || state.players[other].playingHand.length === 0)) {
+        addLog(state, `${label(seat)} cannot Swap without cards on both fields.`);
+        return false;
+      }
+      if (card.name === "Recall" && player.usedActions.filter((used) => used.id !== card.id).length === 0) {
+        addLog(state, `${label(seat)} has no used action card to recall.`);
+        return false;
+      }
+      return true;
+    }
+
+    function consumeAction(seat, card) {
+      const player = state.players[seat];
+      if (card.resolution === "Pending") {
+        const other = opponent(seat);
+        state.players[other].pending.push({ ...card, id: uid("pending"), from: seat });
+        if (card.name === "Silence") state.players[other].silenced = true;
+        player.usedActions.push(card);
+        addLog(state, `${label(seat)} places ${card.name} in front of ${label(other)}.`);
+        return;
+      }
+
+      applyImmediateAction(seat, card);
+      if (card.name !== "Recall") player.usedActions.push(card);
+    }
+
+    function applyImmediateAction(seat, card) {
+      const player = state.players[seat];
+      const other = opponent(seat);
+      if (card.name === "Force Draw") {
+        const drawn = drawPlayingCard(state, other, true);
+        addLog(state, `${label(seat)} plays Force Draw — ${label(other)} ${drawn ? `draws ${drawn.rank}` : "cannot draw (pool empty)"}.`);
+        return;
+      }
+      if (card.name === "Heavy Draw") {
+        const drawn = [drawPlayingCard(state, other, true), drawPlayingCard(state, other, true)].filter(Boolean);
+        addLog(state, `${label(seat)} plays Heavy Draw — ${label(other)} draws ${drawn.length} card(s).`);
+        return;
+      }
+      if (card.name === "Defend") {
+        const removed = player.pending.shift();
+        if (removed.name === "Silence") player.silenced = false;
+        addLog(state, `${label(seat)} uses Defend and cancels ${removed.name}.`);
+        return;
+      }
+      if (card.name === "Return") {
+        const returned = player.playingHand.pop();
+        state.centerPool.push({ ...returned, revealed: true, temporary: false });
+        state.centerPool = shuffle(state.centerPool);
+        addLog(state, `${label(seat)} returns their newest playing card to the center pool.`);
+        return;
+      }
+      if (card.name === "Gamble") {
+        const drawn = [drawPlayingCard(state, seat, true), drawPlayingCard(state, seat, true)].filter(Boolean);
+        const lowest = drawn.reduce((best, card) => !best || card.value < best.value ? card : best, null);
+        if (lowest) {
+          const handIndex = player.playingHand.findIndex((handCard) => handCard.id === lowest.id);
+          const returned = player.playingHand.splice(handIndex, 1)[0];
+          state.centerPool.push({ ...returned, revealed: true });
+          state.centerPool = shuffle(state.centerPool);
+        }
+        addLog(state, `${label(seat)} gambles, draws ${drawn.length}, and auto-returns the lowest drawn card.`);
+        return;
+      }
+      if (card.name === "Replenish") {
+        const drawn = drawActionCards(player, 2);
+        addLog(state, `${label(seat)} replenishes and draws ${drawn.length} action card(s).`);
+        return;
+      }
+      if (card.name === "Peek") {
+        addPrivateLog(seat, `Peek: top pool cards are ${describeCards(state.centerPool.slice(0, 3))}.`);
+        addLog(state, `${label(seat)} peeks at the top 3 center pool cards.`);
+        return;
+      }
+      if (card.name === "See Next Card") {
+        addPrivateLog(seat, `See Next Card: next drawable card is ${describeCards(state.centerPool.slice(0, 1))}.`);
+        addLog(state, `${label(seat)} checks the next drawable center pool card.`);
+        return;
+      }
+      if (card.name === "Random Discard") {
+        const index = Math.floor(Math.random() * state.centerPool.length);
+        const removed = state.centerPool.splice(index, 1)[0];
+        state.roundDiscard.push(removed);
+        addLog(state, `${label(seat)} randomly discards ${removed.rank} from the center pool until reset.`);
+        return;
+      }
+      if (card.name === "Go to 20" || card.name === "Go to 22" || card.name === "Go to 24") {
+        const before = scoreLimitFor(seat, state);
+        const nextLimit = Number(card.name.match(/\d+/)[0]);
+        player.scoreLimit = nextLimit;
+        addLog(state, `${label(seat)} changes their target from ${before} to ${nextLimit} for this round.`);
+        return;
+      }
+      if (card.name === "Scout") {
+        const hidden = state.players[other].playingHand.filter((handCard) => !handCard.revealed);
+        addPrivateLog(seat, `Scout: pool has ${describeCards(state.centerPool)}. ${label(other)} hidden: ${describeCards(hidden)}.`);
+        addLog(state, `${label(seat)} scouts the pool and opponent hidden card.`);
+        return;
+      }
+      if (card.name === "Expose") {
+        state.players[other].playingHand.forEach((handCard) => {
+          if (!handCard.revealed) handCard.revealed = true;
+        });
+        addLog(state, `${label(seat)} exposes ${label(other)}'s hidden playing card(s).`);
+        return;
+      }
+      if (card.name === "Perfect Draw") {
+        const before = privateTotalFor(seat, state);
+        const drawn = drawSpecificPoolCard(state, seat, bestPoolIndexForLimit(seat), true);
+        const after = privateTotalFor(seat, state);
+        addLog(state, `${label(seat)} uses Perfect Draw and takes ${drawn ? drawn.rank : "nothing"} from the pool (${before} -> ${after}).`);
+        if (drawn && state.phase === "Playing") nextTurnAfter(seat, state);
+        return;
+      }
+      if (card.name === "Absorb") {
+        const removed = player.pending.shift();
+        if (removed.name === "Silence") player.silenced = false;
+        const drawn = drawPlayingCard(state, seat, true);
+        addLog(state, `${label(seat)} absorbs ${removed.name} and draws ${drawn ? drawn.rank : "nothing"}.`);
+        return;
+      }
+      if (card.name === "Steal") {
+        const index = Math.floor(Math.random() * state.players[other].playingHand.length);
+        const stolen = state.players[other].playingHand.splice(index, 1)[0];
+        player.playingHand.push({ ...stolen, revealed: true });
+        addLog(state, `${label(seat)} immediately steals a random playing card from ${label(other)}.`);
+        return;
+      }
+      if (card.name === "Swap") {
+        const myIndex = player.playingHand.length - 1;
+        const theirIndex = Math.floor(Math.random() * state.players[other].playingHand.length);
+        const mine = player.playingHand[myIndex];
+        const theirs = state.players[other].playingHand[theirIndex];
+        player.playingHand[myIndex] = { ...theirs, revealed: mine.revealed || theirs.revealed };
+        state.players[other].playingHand[theirIndex] = { ...mine, revealed: mine.revealed || theirs.revealed };
+        addLog(state, `${label(seat)} swaps their newest playing card with a random ${label(other)} card.`);
+        return;
+      }
+      if (card.name === "Clone") {
+        const source = player.playingHand[player.playingHand.length - 1];
+        player.playingHand.push({ ...source, id: uid("clone"), temporary: true, revealed: source.revealed, note: "Clone" });
+        addLog(state, `${label(seat)} clones their newest playing card for this round.`);
+        return;
+      }
+      if (card.name === "Recall") {
+        const recalledIndex = player.usedActions.findLastIndex((used) => used.id !== card.id);
+        const recalled = player.usedActions.splice(recalledIndex, 1)[0];
+        player.actionHand.push({ ...recalled, id: uid("recall") });
+        player.usedActions.push(card);
+        addLog(state, `${label(seat)} recalls ${recalled.name} back to hand.`);
+        return;
+      }
+      if (card.name === "Nullify") {
+        const count = player.pending.length;
+        player.pending = [];
+        player.silenced = false;
+        addLog(state, `${label(seat)} nullifies ${count} pending card(s).`);
+        return;
+      }
+      if (card.name === "Void") {
+        state.players.p1.pending = [];
+        state.players.p2.pending = [];
+        addLog(state, `${label(seat)} voids the round. No damage will be dealt.`);
+        startNewRound("Void");
+      }
+    }
+
+    function resolvePending() {
+      for (const seat of ["p1", "p2"]) {
+        const pending = state.players[seat].pending.splice(0);
+        for (const card of pending) {
+          resolvePendingCard(seat, card);
+        }
+        state.players[seat].silenced = false;
+      }
+    }
+
+    function resolvePendingCard(seat, card) {
+      const target = state.players[seat];
+      if (card.name === "Lure") {
+        const drawn = drawSpecificPoolCard(state, seat, highestPoolIndex(), true);
+        addLog(state, `Lure resolves on ${label(seat)}: ${drawn ? `draws ${drawn.rank}` : "no card drawn"}.`);
+        return;
+      }
+      if (card.name === "Discard") {
+        const index = highestPoolIndex();
+        if (index >= 0) {
+          const removed = state.centerPool.splice(index, 1)[0];
+          state.roundDiscard.push(removed);
+          addLog(state, `Discard resolves: ${removed.rank} is removed from the pool until reset.`);
+        } else {
+          addLog(state, "Discard resolves, but the center pool is empty.");
+        }
+        return;
+      }
+      if (card.name === "Overload") {
+        const before = privateTotalFor(seat, state);
+        target.playingHand.push({
+          id: uid("overload"),
+          rank: "+2",
+          value: 2,
+          revealed: true,
+          temporary: true,
+          note: "Overload"
+        });
+        addLog(state, `Overload resolves on ${label(seat)}: total pressure ${before} -> ${before + 2}.`);
+        return;
+      }
+      if (card.name === "Silence") {
+        addLog(state, `Silence expires on ${label(seat)} at Showdown.`);
+        return;
+      }
+      addLog(state, `${card.name} resolves on ${label(seat)}.`);
+    }
+
+    function showdown() {
+      if (state.phase !== "Playing" && state.phase !== "Round End Confirm") return;
+      if (!state.showdownPreview) prepareShowdown();
+      applyShowdownPreview();
+    }
+
+    function prepareShowdown(reason = "Round end confirmation opened manually.") {
+      if (state.phase === "Round End Confirm" && state.showdownPreview) return;
+      resolvePending();
+      state.players.p1.playingHand.forEach((card) => card.revealed = true);
+      state.players.p2.playingHand.forEach((card) => card.revealed = true);
+
+      const t1 = privateTotalFor("p1", state);
+      const t2 = privateTotalFor("p2", state);
+      const l1 = scoreLimitFor("p1", state);
+      const l2 = scoreLimitFor("p2", state);
+      const result = compareTotals(t1, t2, l1, l2);
+      const loser = result.loser;
+      const damage = loser ? Math.abs(t1 - t2) : 0;
+      const damageBySeat = result.damageBySeat || (loser ? { [loser]: damage } : {});
+      const hpBefore = {};
+      const hpAfter = {};
+      for (const [seat, amount] of Object.entries(damageBySeat)) {
+        hpBefore[seat] = state.players[seat].hp;
+        hpAfter[seat] = Math.max(0, state.players[seat].hp - amount);
+      }
+      state.showdownPreview = {
+        p1Total: t1,
+        p2Total: t2,
+        p1Limit: l1,
+        p2Limit: l2,
+        loser,
+        damage,
+        damageBySeat,
+        hpBefore,
+        hpAfter,
+        outcome: result.outcome || (loser ? "loss" : "draw")
+      };
+      state.phase = "Round End Confirm";
+      addLog(state, `${reason} Showdown preview ready: P1 ${t1}, P2 ${t2}. ${showdownDamageText(state.showdownPreview)}`);
+    }
+
+    function applyShowdownPreview() {
+      const preview = state.showdownPreview;
+      if (!preview) return;
+      const { p1Total: t1, p2Total: t2 } = preview;
+      const damageEntries = Object.entries(preview.damageBySeat || {}).filter(([, amount]) => amount > 0);
+      if (damageEntries.length > 0) {
+        for (const [seat] of damageEntries) {
+          state.players[seat].hp = preview.hpAfter[seat];
+        }
+        addLog(state, `Showdown: P1 ${t1}, P2 ${t2}. ${showdownDamageText(preview)}`);
+        state.showdownPreview = null;
+        const defeated = damageEntries.map(([seat]) => seat).filter((seat) => state.players[seat].hp <= 0);
+        if (defeated.length === 1) {
+          const winner = opponent(defeated[0]);
+          state.wins[winner] += 1;
+          state.phase = state.wins[winner] >= 2 ? `${label(winner)} wins match` : `${label(winner)} wins game`;
+          addLog(state, `${label(winner)} wins the game.`);
+          return;
+        }
+        if (defeated.length === 2) {
+          state.phase = "Double KO";
+          addLog(state, "Both players reached 0 HP. Double KO.");
+          return;
+        }
+      } else {
+        addLog(state, `Showdown: P1 ${t1}, P2 ${t2}. Draw round.`);
+        state.showdownPreview = null;
+      }
+
+      drawActionCards(state.players.p1, 2);
+      drawActionCards(state.players.p2, 2);
+      recyclePlayingHands();
+      state.round += 1;
+      state.phase = "Playing";
+      state.firstPlayer = opponent(state.firstPlayer);
+      state.activePlayer = state.firstPlayer;
+      dealOpeningCards(state);
+      addLog(state, `Round ${state.round} begins. ${label(state.firstPlayer)} goes first.`);
+    }
+
+    function confirmShowdown() {
+      if (state.phase === "Playing") {
+        prepareShowdown();
+        return;
+      }
+      if (state.phase === "Round End Confirm") showdown();
+    }
+
+    function compareTotals(t1, t2, l1 = DEFAULT_SCORE_LIMIT, l2 = DEFAULT_SCORE_LIMIT) {
+      const p1Bust = t1 > l1;
+      const p2Bust = t2 > l2;
+      if (p1Bust && p2Bust) {
+        return { loser: null, outcome: "bothBustTie" };
+      }
+      if (t1 === t2) return { loser: null };
+      if (p1Bust) return { loser: "p1" };
+      if (p2Bust) return { loser: "p2" };
+      const p1Gap = l1 - t1;
+      const p2Gap = l2 - t2;
+      if (p1Gap === p2Gap) return { loser: null };
+      return { loser: p1Gap > p2Gap ? "p1" : "p2" };
+    }
+
+    function showdownDamageText(preview) {
+      const entries = Object.entries(preview.damageBySeat || {}).filter(([, amount]) => amount > 0);
+      if (entries.length === 0) return "Draw round. No HP lost.";
+      return entries.map(([seat, amount]) => {
+        const before = preview.hpBefore[seat];
+        const after = preview.hpAfter[seat];
+        return `${label(seat)} takes ${amount} damage (${before} -> ${after} HP)`;
+      }).join(". ");
+    }
+
+    function recyclePlayingHands() {
+      const returned = [];
+      for (const seat of ["p1", "p2"]) {
+        for (const card of state.players[seat].playingHand) {
+          if (!card.temporary) returned.push({ ...card, revealed: true, note: undefined });
+        }
+        state.players[seat].playingHand = [];
+        state.players[seat].stood = false;
+        state.players[seat].silenced = false;
+      }
+      state.centerPool = shuffle(state.centerPool.concat(returned, state.roundDiscard || []));
+      state.roundDiscard = [];
+    }
+
+    function healPlayer(seat, amount) {
+      const player = state.players[seat];
+      const healed = Math.min(player.hp + amount, state.hpCap);
+      const actual = healed - player.hp;
+      player.hp = healed;
+      addLog(state, `${label(seat)} heals ${actual} HP (${player.hp - actual} -> ${player.hp}${actual < amount ? ", capped at " + state.hpCap : ""}).`);
+    }
+
+    function startNewRound(reason = "Manual") {
+      state.showdownPreview = null;
+      recyclePlayingHands();
+      state.round += 1;
+      state.phase = "Playing";
+      state.firstPlayer = opponent(state.firstPlayer);
+      state.activePlayer = state.firstPlayer;
+      dealOpeningCards(state);
+      addLog(state, `${reason} new round. ${label(state.firstPlayer)} goes first.`);
+    }
+
+    function getEnteredName(fallback) {
+      return sanitizePlayerName($("playerName").value, fallback);
+    }
+
+    function requireEnteredName() {
+      const value = $("playerName").value.trim();
+      if (value) return true;
+      setNet("Enter name first");
+      $("playerName").focus();
+      return false;
+    }
+
+    function sanitizePlayerName(name, fallback) {
+      const value = String(name || "").trim().replace(/\s+/g, " ").slice(0, 24);
+      return value || fallback;
+    }
+
+    function host() {
+      if (!requireEnteredName()) return;
+      closePeer();
+      networkRole = "host";
+      localSeat = "p1";
+      state.players.p1.name = getEnteredName("Player 1");
+      peer = new Peer();
+      peer.on("open", (id) => {
+        $("myId").textContent = id;
+        setNet("Hosting");
+      });
+      peer.on("connection", (connection) => {
+        if (conn && conn.open) conn.close();
+        conn = connection;
+        setupConnection();
+      });
+      peer.on("error", (err) => setNet(`Peer error: ${err.type || err.message}`));
+      render();
+    }
+
+    function join() {
+      if (!requireEnteredName()) return;
+      const id = $("remoteId").value.trim();
+      if (!id) return;
+      closePeer();
+      networkRole = "guest";
+      localSeat = "p2";
+      state.players.p2.name = getEnteredName("Player 2");
+      peer = new Peer();
+      peer.on("open", () => {
+        conn = peer.connect(id, { reliable: true });
+        setupConnection();
+        setNet("Joining");
+      });
+      peer.on("error", (err) => setNet(`Peer error: ${err.type || err.message}`));
+      render();
+    }
+
+    function closePeer() {
+      if (conn) conn.close();
+      if (peer) peer.destroy();
+      conn = null;
+      peer = null;
+    }
+
+    function setupConnection() {
+      conn.on("open", () => {
+        setNet(networkRole === "host" ? "P2 connected" : "Connected");
+        if (networkRole === "host") {
+          broadcastState();
+        } else {
+          conn.send({ type: "hello", name: getEnteredName("Player 2") });
+        }
+      });
+      conn.on("data", (message) => {
+        if (networkRole === "host" && message.type === "hello") {
+          state.players.p2.name = sanitizePlayerName(message.name, "Player 2");
+          addLog(state, `${state.players.p2.name} joined as P2.`);
+          render();
+          broadcastState();
+          return;
+        }
+        if (message.type === "state") {
+          state = message.state;
+          render();
+          return;
+        }
+        if (networkRole === "host" && message.type === "action") {
+          applyAction(message.action, message.payload, message.seat);
+          broadcastState();
+        }
+      });
+      conn.on("close", () => setNet("Disconnected"));
+    }
+
+    function broadcastState() {
+      if (networkRole === "host" && conn && conn.open) {
+        conn.send({ type: "state", state });
+      }
+    }
+
+    function setNet(text) {
+      $("netState").textContent = text;
+      $("netState").className = text.includes("Connected") || text.includes("Hosting") ? "pill good" : "pill";
+    }
+
+    function renderCard(card, options = {}) {
+      const hidden = options.hidden;
+      const kind = options.kind || "";
+      const name = hidden ? "Hidden" : (card.rank || card.name);
+      const meta = hidden
+        ? "Private card"
+        : options.discarded
+          ? "Discarded this round"
+        : card.value
+          ? `Value ${card.value}${card.note ? ` - ${card.note}` : ""}`
+          : `${card.tier || ""} ${card.resolution || ""}${card.effect ? ` - ${card.effect}` : ""}`.trim();
+      return `<div class="card ${hidden ? "hidden" : ""} ${kind}">
+        <div class="rank">${escapeHtml(name)}</div>
+        <div class="meta">${escapeHtml(meta)}</div>
+      </div>`;
+    }
+
+    function renderActionCardButton(card, options = {}) {
+      const action = options.action || "playAction";
+      const seat = options.seat;
+      const disabled = options.disabled ? "disabled" : "";
+      const classes = ["card", "action-card", options.extraClass || ""].filter(Boolean).join(" ");
+      const tooltip = options.tooltip || `${card.resolution} - ${card.effect}`;
+      const seatAttr = seat ? ` data-seat="${seat}"` : "";
+      const cardIdAttr = card.id ? ` data-card-id="${card.id}"` : "";
+      return `
+        <button class="${classes}" data-action="${action}"${seatAttr}${cardIdAttr} ${disabled}>
+          <span class="action-icon">${escapeHtml(actionIconFor(card.name))}</span>
+          <span class="action-name">${escapeHtml(card.name)}</span>
+          <span class="pill">${escapeHtml(card.tier || "")}</span>
+          <span class="tooltip">${escapeHtml(tooltip)}</span>
+        </button>
+      `;
+    }
+
+    function renderActionCardDisplay(card, options = {}) {
+      const classes = ["card", "action-card", options.extraClass || ""].filter(Boolean).join(" ");
+      const tooltip = options.tooltip || `${card.resolution} - ${card.target}. ${card.effect}`;
+      return `
+        <div class="${classes}">
+          <span class="action-icon">${escapeHtml(actionIconFor(card.name))}</span>
+          <span class="action-name">${escapeHtml(card.name)}</span>
+          <span class="pill">${escapeHtml(`${card.tier || ""} ${card.resolution || ""}`.trim())}</span>
+          <span class="tooltip">${escapeHtml(tooltip)}</span>
+        </div>
+      `;
+    }
+
+    function renderLibraryCard(name, card) {
+      return `
+        <div class="card action-card library-card">
+          <div class="library-card-head">
+            <span class="action-icon">${escapeHtml(actionIconFor(name))}</span>
+            <div class="library-card-title">${escapeHtml(name)}</div>
+          </div>
+          <div class="library-card-tags">
+            <span class="pill">${escapeHtml(card.resolution)}</span>
+          </div>
+          <p class="library-card-effect">${escapeHtml(card.effect)}</p>
+        </div>
+      `;
+    }
+
+    function actionIconFor(name) {
+      const icons = {
+        "Force Draw": "FD",
+        "Heavy Draw": "2X",
+        "Defend": "SH",
+        "Return": "RT",
+        "Gamble": "GB",
+        "Replenish": "+A",
+        "Peek": "PK",
+        "See Next Card": "NX",
+        "Random Discard": "RD",
+        "Go to 20": "20",
+        "Go to 22": "22",
+        "Go to 24": "24",
+        "Lure": "LR",
+        "Discard": "DC",
+        "Scout": "SC",
+        "Expose": "EX",
+        "Perfect Draw": "21",
+        "Absorb": "AB",
+        "Overload": "+2",
+        "Steal": "ST",
+        "Silence": "SL",
+        "Swap": "SW",
+        "Clone": "CL",
+        "Recall": "RC",
+        "Nullify": "NL",
+        "Void": "VD"
+      };
+      return icons[name] || "AC";
+    }
+
+    function renderPlayer(seat) {
+      const p = state.players[seat];
+      const board = $(`${seat}Board`);
+      const isActive = state.phase === "Playing" && state.activePlayer === seat;
+      const isControlled = canControl(seat);
+      const turnStatus = p.stood ? "Stood" : isActive ? "Turn" : "Waiting";
+      const scoreLimit = scoreLimitFor(seat, state);
+      const canSeePrivateCards = localSeat === seat;
+      const canSeeTotal = localSeat === seat || p.playingHand.every((card) => card.revealed);
+      const total = canSeeTotal
+        ? privateTotalFor(seat, state)
+        : p.playingHand.filter((card) => card.revealed).reduce((sum, card) => sum + card.value, 0);
+      const actionHandHtml = renderActionHand(seat, p, canSeePrivateCards);
+      const draftHtml = renderDraftPanel(seat, p);
+      const privateLogHtml = canSeePrivateCards && (p.privateLog || []).length
+        ? `<div class="zone">
+            <div class="zone-title"><span>Private Notes</span><span>${p.privateLog.length}</span></div>
+            <div class="log">${p.privateLog.map((entry) => `<div class="log-entry">${escapeHtml(entry)}</div>`).join("")}</div>
+          </div>`
+        : "";
+      board.className = `board ${isActive ? "active" : ""} ${p.stood ? "stood" : ""} ${state.phase === "Round End Confirm" ? "round-flash" : ""}`;
+      board.innerHTML = `
+        <div class="board-head">
+          <div>
+            <div class="player-name">${escapeHtml(p.name)}</div>
+            <div class="muted">${isControlled ? "This browser can control this seat" : "Remote seat"}${p.stood ? " - stood" : ""}</div>
+          </div>
+          <div class="scoreline">
+            <span class="pill ${p.stood ? "stand-status" : isActive ? "hot" : ""}">${turnStatus}</span>
+            <span class="pill hp-pill ${p.hp <= Math.ceil(state.hpCap / 3) ? "low" : ""}">HP ${p.hp} / ${state.hpCap}</span>
+            <span class="pill total-pill ${total > scoreLimit ? "bust" : ""}">Total ${total}${canSeeTotal ? "" : "+"} / ${scoreLimit}</span>
+            <button class="pill deck-button" data-action="openDeck" type="button">Deck ${p.actionDeck.length}</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" data-action="hit" data-seat="${seat}" ${canAct(seat) ? "" : "disabled"}>Hit</button>
+          <button class="gold" data-action="stand" data-seat="${seat}" ${canAct(seat) ? "" : "disabled"}>Stand</button>
+        </div>
+        ${draftHtml}
+        <div class="zone">
+          <div class="zone-title"><span>Playing Card Field</span><span>${p.playingHand.length} cards</span></div>
+          <div class="cards">
+            ${p.playingHand.map((card) => renderCard(card, { hidden: !card.revealed && !canSeePrivateCards })).join("") || `<div class="muted">No playing cards</div>`}
+          </div>
+        </div>
+        <div class="zone">
+          <div class="zone-title"><span>Action Card Hand</span><span>${p.actionHand.length} in hand</span></div>
+          <div class="cards action-cards">
+            ${actionHandHtml}
+          </div>
+        </div>
+        <div class="zone">
+          <div class="zone-title"><span>Action Card Field</span><span>${p.pending.length} / 10 pending</span></div>
+          <div class="cards action-cards">
+            ${p.pending.map((card) => renderActionCardDisplay(card, { extraClass: "pending-card" })).join("") || `<div class="muted">No pending cards</div>`}
+          </div>
+        </div>
+        ${privateLogHtml}
+      `;
+    }
+
+    function renderDraftPanel(seat, player) {
+      if (state.phase !== "Action Draft") return "";
+      const canSeeDraft = canControl(seat);
+      const needed = Math.max(0, 4 - player.draftPicks.length);
+      const offerHtml = canSeeDraft
+        ? player.draftOffer.map((card) => renderActionCardButton(card, {
+            action: "draftAction",
+            seat,
+            extraClass: "draft-card",
+            disabled: !canDraft(seat)
+          })).join("")
+        : player.draftOffer.map(() => renderCard({ name: "Hidden Draft" }, { hidden: true, kind: "action-card draft-card" })).join("");
+      const picksHtml = canSeeDraft
+        ? player.draftPicks.map((card) => renderActionCardButton(card, {
+            action: "undraftAction",
+            seat,
+            extraClass: "selected-card",
+            disabled: !canDraft(seat),
+            tooltip: `Click to unselect. ${card.resolution} - ${card.effect}`
+          })).join("")
+        : player.draftPicks.map(() => renderCard({ name: "Selected Draft" }, { hidden: true, kind: "action-card selected-card" })).join("");
+      return `<div class="draft-panel">
+        <div class="zone-title"><span>Action Draft</span><span>${player.draftReady ? "Ready" : `${needed} picks left`}</span></div>
+        <div class="zone-title"><span>Selected</span><span>${player.draftPicks.length} / 4</span></div>
+        <div class="cards draft-cards">
+          ${picksHtml || `<div class="muted">No selected cards</div>`}
+        </div>
+        <div class="zone-title"><span>Offer</span><span>${player.draftOffer.length}</span></div>
+        <div class="cards draft-cards">
+          ${offerHtml || `<div class="muted">No draft cards</div>`}
+        </div>
+        <button data-action="finishDraft" data-seat="${seat}" ${canControl(seat) && state.phase === "Action Draft" && !player.draftReady && player.draftPicks.length === 4 ? "" : "disabled"}>Lock Draft</button>
+      </div>`;
+    }
+
+    function renderActionHand(seat, player, canSeePrivateCards) {
+      if (player.actionHand.length === 0) return `<div class="muted">No action cards</div>`;
+      if (!canSeePrivateCards) {
+        return player.actionHand.map(() => renderCard({ name: "Hidden Action" }, { hidden: true, kind: "action-card" })).join("");
+      }
+      return player.actionHand.map((card) => renderActionCardButton(card, {
+        seat,
+        disabled: !canAct(seat)
+      })).join("");
+    }
+
+    function render() {
+      const poolPerspective = displayPoolPerspective();
+      const poolInfo = poolPerspective
+        ? poolDisplayInfo(poolPerspective)
+        : { availableCount: 0, formula: "Host or join to see your center pool view." };
+      $("gameStat").textContent = `${state.gameIndex + 1} / 3`;
+      $("roundStat").textContent = state.round;
+      $("turnStat").textContent = state.phase === "Playing" ? label(state.activePlayer) : state.phase;
+      $("firstStat").textContent = label(state.firstPlayer);
+      $("poolStat").textContent = poolPerspective ? poolInfo.availableCount : "—";
+      $("winsStat").textContent = `${state.wins.p1} - ${state.wins.p2}`;
+      $("phaseLabel").textContent = state.phase;
+      $("roundConfirm").className = `round-confirm ${state.phase === "Round End Confirm" ? "visible" : ""}`;
+      $("roundSummary").innerHTML = renderShowdownSummary();
+      $("poolCount").textContent = poolDisplayLabel(poolPerspective);
+      $("poolFormula").textContent = poolInfo.formula;
+      $("seatBadge").textContent = localSeat ? `Seat: ${label(localSeat)}` : "No seat";
+      $("poolCards").innerHTML = renderPoolCards();
+      $("log").innerHTML = state.log.map((entry) => `<div class="log-entry">${escapeHtml(entry)}</div>`).join("");
+      renderPlayer("p1");
+      renderPlayer("p2");
+      renderDeckLibrary();
+    }
+
+    function renderShowdownSummary() {
+      const preview = state.showdownPreview;
+      if (!preview) {
+        return `<div class="muted">No showdown result yet.</div>`;
+      }
+      const damageLine = showdownDamageText(preview);
+      return `
+        <div class="showdown-row"><strong>${escapeHtml(state.players.p1.name)}</strong><span>${preview.p1Total} / ${preview.p1Limit || DEFAULT_SCORE_LIMIT}</span></div>
+        <div class="showdown-row"><strong>${escapeHtml(state.players.p2.name)}</strong><span>${preview.p2Total} / ${preview.p2Limit || DEFAULT_SCORE_LIMIT}</span></div>
+        <div class="damage-line">${escapeHtml(damageLine)}</div>
+      `;
+    }
+
+    function renderDeckLibrary() {
+      $("deckLibrary").innerHTML = Object.entries(ACTION_CARDS)
+        .map(([name, card]) => renderLibraryCard(name, card))
+        .join("");
+    }
+
+    function rarityName(tier) {
+      if (tier === "T1") return "Basic";
+      if (tier === "T2") return "Mid";
+      if (tier === "T3") return "Powerful";
+      return "Unknown";
+    }
+
+    function sortedPoolForDisplay(cards = visiblePoolForDisplay(displayPoolPerspective())) {
+      return cards.slice().sort((a, b) => {
+        if (a.value !== b.value) return a.value - b.value;
+        return String(a.rank).localeCompare(String(b.rank));
+      });
+    }
+
+    function visiblePoolForDisplay(perspective) {
+      if (!perspective) return [];
+      return poolDisplayInfo(perspective).visibleCards;
+    }
+
+    function displayPoolPerspective() {
+      return localSeat;
+    }
+
+    function renderPoolCards() {
+      const perspective = displayPoolPerspective();
+      if (!perspective) return `<div class="muted">Host or join to see your center pool view.</div>`;
+      return renderPoolPerspective(perspective);
+    }
+
+    function renderPoolPerspective(perspective) {
+      const cards = sortedPoolForDisplay(poolDisplayInfo(perspective).visibleCards);
+      return cards.map((card) => renderCard(card, {
+        kind: `pool-card${card.discarded ? " discarded-card" : ""}`,
+        discarded: card.discarded
+      })).join("") || `<div class="muted">Pool empty</div>`;
+    }
+
+    function poolDisplayLabel(perspective) {
+      if (!perspective) return "No seat";
+      const info = poolDisplayInfo(perspective);
+      return info.discardedCount
+        ? `${info.availableCount} available / ${info.discardedCount} discarded`
+        : `${info.availableCount} cards`;
+    }
+
+    function poolDisplayInfo(perspective = displayPoolPerspective()) {
+      const foe = opponent(perspective);
+      const allCards = allRoundPlayingCards();
+      const ownKnown = knownOwnPlayingCards(perspective);
+      const foeFaceUp = faceUpPlayingCards(foe);
+      const discardedIds = new Set((state.roundDiscard || []).map((card) => card.id));
+      const knownIds = new Set([...ownKnown, ...foeFaceUp].map((card) => card.id));
+      const visibleCards = allCards
+        .filter((card) => !knownIds.has(card.id))
+        .map((card) => discardedIds.has(card.id)
+          ? { ...card, discarded: true, note: "Discarded this round" }
+          : card);
+      const discardedCount = visibleCards.filter((card) => card.discarded).length;
+      const availableCount = visibleCards.length - discardedCount;
+      return {
+        visibleCards,
+        availableCount,
+        discardedCount,
+        formula: `All ${allCards.length} - ${label(perspective)} cards ${ownKnown.length} - ${label(foe)} face-up ${foeFaceUp.length} = ${availableCount} available${discardedCount ? ` + ${discardedCount} discarded` : ""}`
+      };
+    }
+
+    function knownOwnPlayingCards(seat) {
+      return (state.players[seat].playingHand || []).filter((card) => !card.temporary);
+    }
+
+    function faceUpPlayingCards(seat) {
+      return (state.players[seat].playingHand || []).filter((card) => card.revealed && !card.temporary);
+    }
+
+    function allRoundPlayingCards() {
+      if (Array.isArray(state.playingCards) && state.playingCards.length > 0) {
+        return state.playingCards;
+      }
+      const cardsById = new Map();
+      const sources = [
+        state.centerPool || [],
+        state.roundDiscard || [],
+        state.players.p1.playingHand || [],
+        state.players.p2.playingHand || []
+      ];
+      sources.flat().forEach((card) => {
+        if (card && card.id && !card.temporary) cardsById.set(card.id, card);
+      });
+      return Array.from(cardsById.values());
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    document.body.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-action]");
+      if (!target || target.disabled) return;
+      const action = target.dataset.action;
+      const seat = target.dataset.seat;
+      if (action === "hit") requestAction("hit", { seat });
+      if (action === "stand") requestAction("stand", { seat });
+      if (action === "showdown") requestAction("showdown");
+      if (action === "playAction") requestAction("playAction", { seat, cardId: target.dataset.cardId });
+      if (action === "draftAction") requestAction("draftAction", { seat, cardId: target.dataset.cardId });
+      if (action === "undraftAction") requestAction("undraftAction", { seat, cardId: target.dataset.cardId });
+      if (action === "finishDraft") requestAction("finishDraft", { seat });
+      if (action === "openDeck") $("deckPanel").classList.add("visible");
+    });
+
+    $("hostBtn").addEventListener("click", host);
+    $("joinBtn").addEventListener("click", join);
+    $("newMatchBtn").addEventListener("click", () => requestAction("newMatch"));
+    $("newGameBtn").addEventListener("click", () => requestAction("nextGame"));
+    $("newRoundBtn").addEventListener("click", () => requestAction("newRound"));
+    $("showdownBtn").addEventListener("click", () => requestAction("showdown"));
+    $("confirmRoundBtn").addEventListener("click", () => requestAction("showdown"));
+    $("rulesBtn").addEventListener("click", () => $("rulesPanel").classList.add("visible"));
+    $("closeRulesBtn").addEventListener("click", () => $("rulesPanel").classList.remove("visible"));
+    $("closeDeckBtn").addEventListener("click", () => $("deckPanel").classList.remove("visible"));
+    $("clearLogBtn").addEventListener("click", () => requestAction("clearLog"));
+    $("copyBtn").addEventListener("click", async () => {
+      const id = $("myId").textContent;
+      if (id && id !== "No peer ID") await navigator.clipboard.writeText(id);
+    });
+
+    render();
+  </script>
+</body>
+</html>
